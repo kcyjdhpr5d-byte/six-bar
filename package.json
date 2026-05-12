@@ -1,0 +1,9 @@
+{
+  "name": "six-bar-order",
+  "version": "1.0.0",
+  "description": "SIX Bar · 扫码点单系统",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

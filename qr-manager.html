@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIX Bar · QR码管理</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:#08080f;color:#e8e8f0;min-height:100vh;padding:2rem 1rem
+}
+.container{max-width:900px;margin:0 auto}
+h1{
+  text-align:center;font-size:2rem;font-weight:800;letter-spacing:2px;
+  background:linear-gradient(135deg,#f5e6c8,#d4a853,#b8862c);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;margin-bottom:.3rem
+}
+.subtitle{text-align:center;color:#666;font-size:.85rem;margin-bottom:2rem}
+.card{
+  background:#1a1a2e;border:1px solid rgba(255,255,255,.06);
+  border-radius:16px;padding:1.5rem;margin-bottom:1.5rem
+}
+.card h2{font-size:1.1rem;font-weight:700;margin-bottom:1rem;color:#d4a853}
+.form-group{margin-bottom:1rem}
+.form-group label{display:block;font-size:.85rem;color:#8888a0;margin-bottom:.3rem;font-weight:500}
+.form-group input,.form-group select{
+  width:100%;padding:.7rem .9rem;border-radius:10px;
+  background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);
+  color:#e8e8f0;font-size:.9rem;outline:none;transition:border-color .2s;font-family:inherit
+}
+.form-group input:focus,.form-group select:focus{border-color:#d4a853}
+.form-group input::placeholder{color:#555}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.btn{
+  padding:.7rem 1.5rem;border:none;border-radius:10px;
+  font-size:.9rem;font-weight:600;cursor:pointer;transition:all .25s;
+  -webkit-tap-highlight-color:transparent
+}
+.btn-primary{
+  background:linear-gradient(135deg,#d4a853,#b8862c);
+  color:#08080f;width:100%;margin-top:.5rem
+}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(212,168,83,.25)}
+.btn-primary:active{transform:scale(.98)}
+.btn-secondary{
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  color:#e8e8f0;font-size:.8rem;padding:.4rem .8rem
+}
+.btn-secondary:hover{background:rgba(255,255,255,.1)}
+
+/* QR Grid */
+.qr-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));
+  gap:1rem;margin-top:1rem
+}
+.qr-card{
+  background:#1a1a2e;border:1px solid rgba(255,255,255,.06);
+  border-radius:12px;padding:1rem;text-align:center
+}
+.qr-card .table-label{font-size:.85rem;color:#8888a0;margin-bottom:.5rem}
+.qr-card .table-num{font-size:1.3rem;font-weight:800;color:#d4a853;margin-bottom:.75rem}
+.qr-card .qr-code{margin:0 auto;display:inline-block;padding:8px;background:#fff;border-radius:8px}
+.qr-card .qr-code img,.qr-card .qr-code canvas{display:block;margin:0 auto}
+.qr-card .actions{margin-top:.6rem;display:flex;gap:.4rem;justify-content:center}
+
+/* Batch generate */
+.batch-info{font-size:.85rem;color:#8888a0;margin-top:.5rem;text-align:center}
+
+/* Print styles */
+@media print{
+  body{background:#fff;padding:.5in;color:#000}
+  .no-print{display:none!important}
+  .card{background:#fff;border:1px solid #ddd;break-inside:avoid}
+  .qr-card{break-inside:avoid;border:1px solid #ddd}
+  .qr-card .qr-code{background:#fff}
+  .qr-card .table-num{color:#000}
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>SIX Bar</h1>
+  <p class="subtitle">桌码管理系统 · 生成并打印各桌二维码</p>
+
+  <!-- Settings Card -->
+  <div class="card no-print">
+    <h2>⚙️ 基本设置</h2>
+    <div class="form-group">
+      <label>你的域名 / IP 地址</label>
+      <input type="text" id="base-url" placeholder="例如: https://sixbar.com 或 http://192.168.1.100:8080">
+      <div style="font-size:.75rem;color:#555;margin-top:.3rem">
+        💡 本地测试请填本机局域网IP + 端口，例如 http://192.168.1.100:8080
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>起始桌号</label>
+        <input type="number" id="table-start" value="1" min="1" max="50">
+      </div>
+      <div class="form-group">
+        <label>结束桌号</label>
+        <input type="number" id="table-end" value="10" min="1" max="50">
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="generateAll()">🔄 生成全部二维码</button>
+    <div class="batch-info" id="batch-info">点击按钮生成 1-10 号桌的二维码</div>
+  </div>
+
+  <!-- Single QR -->
+  <div class="card no-print">
+    <h2>🔢 单桌生成</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label>桌号</label>
+        <select id="single-table">
+          <option value="1">1 号桌</option>
+          <option value="2">2 号桌</option>
+          <option value="3">3 号桌</option>
+          <option value="4">4 号桌</option>
+          <option value="5">5 号桌</option>
+          <option value="6">6 号桌</option>
+          <option value="7">7 号桌</option>
+          <option value="8">8 号桌</option>
+          <option value="9">9 号桌</option>
+          <option value="10">10 号桌</option>
+          <option value="11">VIP 包房 1</option>
+          <option value="12">VIP 包房 2</option>
+        </select>
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <button class="btn btn-primary" onclick="generateSingle()">生成</button>
+      </div>
+    </div>
+    <div id="single-result" style="text-align:center;margin-top:1rem;display:none">
+      <div id="single-qr" style="display:inline-block;padding:10px;background:#fff;border-radius:10px"></div>
+      <div style="margin-top:.5rem;font-size:.8rem;color:#8888a0" id="single-url"></div>
+    </div>
+  </div>
+
+  <!-- All QR Codes -->
+  <div class="card">
+    <h2>📋 所有桌码</h2>
+    <p style="font-size:.8rem;color:#666;margin-bottom:.5rem">⬇ 点击打印即可裁切后放置各桌</p>
+    <button class="btn btn-secondary no-print" onclick="window.print()" style="margin-bottom:1rem">🖨️ 打印全部</button>
+    <div class="qr-grid" id="qr-grid">
+      <div style="grid-column:1/-1;text-align:center;color:#666;padding:2rem;font-size:.9rem">
+        点击上方「生成全部二维码」开始
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================
+// QR CODE GENERATION
+// ============================================
+let generatedCount = 0;
+
+function getBaseUrl() {
+  let url = document.getElementById('base-url').value.trim();
+  if (!url) {
+    // Use current origin as default
+    url = window.location.origin;
+    document.getElementById('base-url').value = url;
+  }
+  // Remove trailing slash
+  url = url.replace(/\/+$/, '');
+  return url;
+}
+
+function generateAll() {
+  const start = parseInt(document.getElementById('table-start').value, 10) || 1;
+  const end = parseInt(document.getElementById('table-end').value, 10) || 10;
+  const baseUrl = getBaseUrl();
+
+  if (start > end) {
+    alert('起始桌号不能大于结束桌号');
+    return;
+  }
+
+  const grid = document.getElementById('qr-grid');
+  grid.innerHTML = '';
+  generatedCount = 0;
+
+  for (let i = start; i <= end; i++) {
+    const card = document.createElement('div');
+    card.className = 'qr-card';
+    card.id = `qr-card-${i}`;
+    card.innerHTML = `
+      <div class="table-label">桌号</div>
+      <div class="table-num">${i} 号桌</div>
+      <div class="qr-code" id="qr-${i}"></div>
+      <div class="actions">
+        <button class="btn btn-secondary" onclick="downloadQR(${i})">⬇ 下载</button>
+      </div>
+    `;
+    grid.appendChild(card);
+
+    const url = `${baseUrl}/?table=${i}`;
+    try {
+      new QRCode(document.getElementById(`qr-${i}`), {
+        text: url,
+        width: 160,
+        height: 160,
+        colorDark: '#000000',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+      generatedCount++;
+    } catch(e) {
+      console.error('QR generation error:', e);
+    }
+  }
+
+  document.getElementById('batch-info').textContent =
+    `✅ 已生成 ${generatedCount} 个二维码 (${start}-${end}号桌) · 访问路径: ${baseUrl}/?table=`;
+}
+
+function generateSingle() {
+  const table = parseInt(document.getElementById('single-table').value, 10);
+  const baseUrl = getBaseUrl();
+  const url = `${baseUrl}/?table=${table}`;
+
+  const container = document.getElementById('single-qr');
+  container.innerHTML = '';
+  new QRCode(container, {
+    text: url,
+    width: 200,
+    height: 200,
+    colorDark: '#000000',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+
+  document.getElementById('single-url').textContent = `🔗 ${url}`;
+  document.getElementById('single-result').style.display = 'block';
+}
+
+function downloadQR(tableNum) {
+  const canvas = document.querySelector(`#qr-${tableNum} canvas`);
+  if (!canvas) return;
+  const link = document.createElement('a');
+  link.download = `six-bar-${tableNum}号桌.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+}
+
+// ============================================
+// AUTO-FILL current origin (优先使用公网地址)
+// ============================================
+document.addEventListener('DOMContentLoaded', async () => {
+  const input = document.getElementById('base-url');
+  // 尝试获取公网地址
+  try {
+    const res = await fetch('/api/server-info');
+    if (res.ok) {
+      const info = await res.json();
+      if (info.publicUrl) {
+        input.value = info.publicUrl;
+        return;
+      }
+    }
+  } catch(e) { /* ignore */ }
+  if (!input.value) {
+    input.value = window.location.origin;
+  }
+});
+</script>
+</body>
+</html>
